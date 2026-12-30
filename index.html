@@ -750,17 +750,6 @@
     .check-box.checked {
       background: var(--emerald);
       border-color: var(--emerald);
-      co;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      background: #FFFFFF;
-      font-size: 13px;
-      font-weight: 800;
-    }
-    .check-box.checked {
-      background: var(--emerald);
-      border-color: var(--emerald);
       color: #FFFFFF;
     }
     .line-through { text-decoration: line-through; color: var(--text-muted); }
@@ -1224,7 +1213,7 @@
         <div class="header-top-row">
           <div class="brand header-brand-mobile">
             <div class="brand-icon" aria-hidden="true">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <img src="./logo-rumah-kita-transparan.png" alt="RumahKita" />
             </div>
             <div class="brand-text">
               <h1 class="brand-title">RumahKita</h1>
@@ -1669,12 +1658,17 @@
       }
 
       function setupPwaIconsAndManifest() {
-        var icon192 = generatePwaIconDataUrl(192);
-        var icon512 = generatePwaIconDataUrl(512);
+        var logoPath = "./logo-rumah-kita-transparan.png";
+        var logoAbsUrl = logoPath;
+        try {
+          if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+            logoAbsUrl = new URL(logoPath, window.location.href).href;
+          }
+        } catch (e) {}
 
         var appleEl = document.getElementById("appleTouchIcon");
-        if (appleEl && icon192) {
-          appleEl.setAttribute("href", icon192);
+        if (appleEl) {
+          appleEl.setAttribute("href", logoPath);
         }
 
         function attachFallbackManifest() {
@@ -1689,8 +1683,8 @@
               theme_color: "#0F766E",
               background_color: "#F4F6F8",
               icons: [
-                { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
-                { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+                { src: logoAbsUrl, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+                { src: logoAbsUrl, sizes: "512x512", type: "image/png", purpose: "any maskable" }
               ]
             };
             var blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
@@ -1759,8 +1753,7 @@
       }
 
       function getDownloadableManifestText() {
-        var icon192 = generatePwaIconDataUrl(192);
-        var icon512 = generatePwaIconDataUrl(512);
+        var logoPath = "./logo-rumah-kita-transparan.png";
         return JSON.stringify({
           name: "RumahKita v2 — Keuangan & Rumah Tangga",
           short_name: "RumahKita",
@@ -1772,16 +1765,16 @@
           theme_color: "#0F766E",
           background_color: "#F4F6F8",
           icons: [
-            { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
-            { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+            { src: logoPath, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+            { src: logoPath, sizes: "512x512", type: "image/png", purpose: "any maskable" }
           ]
         }, null, 2);
       }
 
       function getDownloadableSwText() {
         return [
-          'const CACHE_NAME = "rumahkita-v2-pwa-v1";',
-          'const CORE_ASSETS = ["./", "./index.html", "./manifest.json"];',
+          'const CACHE_NAME = "rumahkita-v2-pwa-v2";',
+          'const CORE_ASSETS = ["./", "./index.html", "./manifest.json", "./logo-rumah-kita-transparan.png"];',
           '',
           'self.addEventListener("install", (event) => {',
           '  event.waitUntil(',
@@ -2293,7 +2286,7 @@
         var cloudFullLbl = cloudStatus === "connected" ? "Cloud Tersambung" : cloudStatus === "syncing" ? "Menyinkronkan..." : cloudStatus === "error" ? "Cloud Bermasalah" : "Mode Lokal";
         document.getElementById("appSidebar").innerHTML =
           '<div class="sidebar-brand">' +
-            '<div class="brand-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>' +
+            '<div class="brand-icon"><img src="./logo-rumah-kita-transparan.png" alt="RumahKita" /></div>' +
             '<div class="sidebar-brand-text"><div class="brand-title">RumahKita</div><div class="brand-sub">v2 · Keuangan Keluarga</div></div>' +
           '</div>' +
           '<button type="button" class="sidebar-profile-btn" data-action="switch-user" title="Ganti Pengguna Aktif">' +
@@ -4313,3 +4306,4 @@
   </script>
 </body>
 </html>
+```
