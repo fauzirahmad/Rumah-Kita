@@ -589,6 +589,15 @@
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     /* Quick Chat */
+    .quick-chat-form {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .quick-chat-form .form-control {
+      flex: 1;
+      min-width: 0;
+    }
     .quick-preview {
       margin-top: 8px;
       padding: 9px 11px;
@@ -1595,9 +1604,8 @@
           c.width = size;
           c.height = size;
           var ctx = c.getContext("2d");
-          var r = Math.round(size * 0.22);
+          var r = Math.round(size * 0.24);
 
-          // Rounded emerald background
           ctx.fillStyle = "#0F766E";
           ctx.beginPath();
           ctx.moveTo(r, 0);
@@ -1612,26 +1620,28 @@
           ctx.closePath();
           ctx.fill();
 
-          // White house vector icon
           ctx.strokeStyle = "#FFFFFF";
-          ctx.lineWidth = Math.max(4, Math.round(size * 0.07));
+          ctx.lineWidth = Math.max(4, size * 0.068);
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
 
+          var s = size / 64;
           ctx.beginPath();
-          ctx.moveTo(size * 0.22, size * 0.47);
-          ctx.lineTo(size * 0.50, size * 0.23);
-          ctx.lineTo(size * 0.78, size * 0.47);
-          ctx.lineTo(size * 0.78, size * 0.78);
-          ctx.lineTo(size * 0.22, size * 0.78);
+          ctx.moveTo(14 * s, 30 * s);
+          ctx.lineTo(32 * s, 15 * s);
+          ctx.lineTo(50 * s, 30 * s);
+          ctx.lineTo(50 * s, 50 * s);
+          ctx.quadraticCurveTo(50 * s, 53 * s, 47 * s, 53 * s);
+          ctx.lineTo(17 * s, 53 * s);
+          ctx.quadraticCurveTo(14 * s, 53 * s, 14 * s, 50 * s);
           ctx.closePath();
           ctx.stroke();
 
           ctx.beginPath();
-          ctx.moveTo(size * 0.41, size * 0.78);
-          ctx.lineTo(size * 0.41, size * 0.56);
-          ctx.lineTo(size * 0.59, size * 0.56);
-          ctx.lineTo(size * 0.59, size * 0.78);
+          ctx.moveTo(26 * s, 53 * s);
+          ctx.lineTo(26 * s, 36 * s);
+          ctx.lineTo(38 * s, 36 * s);
+          ctx.lineTo(38 * s, 53 * s);
           ctx.stroke();
 
           return c.toDataURL("image/png");
@@ -1643,8 +1653,11 @@
       function setupPwaIconsAndManifest() {
         var icon192 = generatePwaIconDataUrl(192);
         var icon512 = generatePwaIconDataUrl(512);
+
         var appleEl = document.getElementById("appleTouchIcon");
-        if (appleEl && icon192) appleEl.setAttribute("href", icon192);
+        if (appleEl && icon192) {
+          appleEl.setAttribute("href", icon192);
+        }
 
         function attachFallbackManifest() {
           try {
@@ -1749,12 +1762,14 @@
 
       function getDownloadableSwText() {
         return [
-          'const CACHE_NAME = "rumahkita-v2-cache-v1";',
+          'const CACHE_NAME = "rumahkita-v2-pwa-v1";',
           'const CORE_ASSETS = ["./", "./index.html", "./manifest.json"];',
           '',
           'self.addEventListener("install", (event) => {',
           '  event.waitUntil(',
-          '    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))',
+          '    caches.open(CACHE_NAME).then((cache) =>',
+          '      Promise.all(CORE_ASSETS.map((url) => cache.add(url).catch(() => {})))',
+          '    )',
           '  );',
           '});',
           '',
@@ -2008,29 +2023,70 @@
         var raw = (text || "").trim();
         if (!raw) return null;
 
-        var amtRegex = /(\+)?\s*(\d+(?:[.,]\d+)?)\s*(jt|juta|rb|ribu|k)?\b/i;
-        var match = raw.match(amtRegex);
-        var amount = 0;
-        var isIncome = false;
-        if (match) {
-          isIncome = !!match[1] || /\b(gaji|bonus|masuk|terima|thr|fee)\b/i.test(raw);
-          var num = parseFloat(match[2].replace(",", "."));
-          var unit = (match[3] || "").toLowerCase();
-          if (unit === "jt" || unit === "juta") amount = Math.round(num * 1000000);
-          else if (unit === "rb" || unit === "ribu" || unit === "k") amount = Math.round(num * 1000);
-          else amount = Math.round(num);
+        // Cari semua kandidat angka (mendukung Rp, +, -, 75.000, 1.500.000, 1,5jt, 75rb, 20k)
+        var tokenRegex = /(?:^|[\s(])([+-])?\s*(?:(rp\.?)\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(jt|juta|rb|ribu|k)?(?=$|[\s.,;!?)\/])/gi;
+        var candidates = [];
+        var m;
+        while ((m = tokenRegex.exec(raw)) !== null) {
+          var sign = m[1] || "";
+          var hasRp = !!m[2];
+          var numStr = m[3];
+          var unit = (m[4] || "").toLowerCase();
+          var val = 0;
+
+          if (/^\d{1,3}(?:[.,]\d{3})+$/.test(numStr)) {
+            // Pemisah ribuan Indonesia (mis. 75.000 atau 1.500.000)
+            val = parseInt(numStr.replace(/[.,]/g, ""), 10);
+            if (unit === "jt" || unit === "juta") val = Math.round(val * 1000000);
+            else if (unit === "rb" || unit === "ribu" || unit === "k") val = Math.round(val * 1000);
+          } else {
+            var parsedNum = parseFloat(numStr.replace(",", "."));
+            if (unit === "jt" || unit === "juta") val = Math.round(parsedNum * 1000000);
+            else if (unit === "rb" || unit === "ribu" || unit === "k") val = Math.round(parsedNum * 1000);
+            else val = Math.round(parsedNum);
+          }
+
+          if (val > 0) {
+            var score = 0;
+            if (unit) score += 20;
+            if (hasRp) score += 15;
+            if (sign) score += 10;
+            if (/^\d{1,3}(?:[.,]\d{3})+$/.test(numStr)) score += 12;
+            if (val >= 1000) score += 8;
+            candidates.push({
+              fullMatch: m[0],
+              index: m.index,
+              sign: sign,
+              amount: val,
+              score: score
+            });
+          }
         }
-        if (!amount || amount <= 0) return null;
+
+        if (candidates.length === 0) return null;
+
+        // Pilih kandidat dengan skor tertinggi (jika seri, pilih yang paling akhir ditulis)
+        candidates.sort(function (a, b) {
+          if (b.score !== a.score) return b.score - a.score;
+          return b.index - a.index;
+        });
+        var best = candidates[0];
+        var amount = best.amount;
+
+        var isIncome = false;
+        if (best.sign === "+") isIncome = true;
+        else if (best.sign === "-") isIncome = false;
+        else isIncome = /\b(gaji|bonus|masuk|terima|thr|fee|komisi|cashback|refund|pemasukan)\b/i.test(raw);
 
         var lower = raw.toLowerCase();
         var category = isIncome ? "Pemasukan" : "Lainnya";
         var rules = [
-          { cat: "Gaji", keys: ["gaji", "bonus", "thr", "insentif"] },
-          { cat: "Dapur", keys: ["beras", "sayur", "ayam", "ikan", "telur", "pasar", "minyak", "bumbu", "buah", "galon", "gas"] },
+          { cat: "Gaji", keys: ["gaji", "bonus", "thr", "insentif", "komisi"] },
+          { cat: "Dapur", keys: ["beras", "sayur", "ayam", "ikan", "telur", "pasar", "minyak", "bumbu", "buah", "galon", "gas", "belanja"] },
           { cat: "Listrik", keys: ["token", "pln", "listrik"] },
           { cat: "Transport", keys: ["bensin", "pertalite", "pertamax", "oli", "parkir", "tol", "ojek", "grab", "gojek", "servis"] },
-          { cat: "Makan", keys: ["kopi", "makan", "bakso", "mie", "sate", "jajan", "cafe", "roti", "minum"] },
-          { cat: "Tagihan", keys: ["wifi", "pdam", "internet", "pulsa", "paket", "cicilan"] },
+          { cat: "Makan", keys: ["kopi", "makan", "bakso", "mie", "sate", "jajan", "cafe", "roti", "minum", "nasi"] },
+          { cat: "Tagihan", keys: ["wifi", "pdam", "internet", "pulsa", "paket", "cicilan", "air"] },
           { cat: "Kesehatan", keys: ["obat", "apotek", "dokter", "vitamin"] }
         ];
         for (var i = 0; i < rules.length; i++) {
@@ -2040,24 +2096,63 @@
           if (category !== "Lainnya" && category !== "Pemasukan") break;
         }
 
+        // Cocokkan dompet: prioritaskan ruang aktif, kecuali nama dompet disebut eksplisit
         var editable = getEditableWallets();
-        var chosenWallet = editable.find(function (w) { return w.scope === state.activeSpace; }) || editable[0] || null;
+        var spaceWallets = editable.filter(function (w) { return w.scope === state.activeSpace; });
+        var chosenWallet = spaceWallets[0] || null;
+        var matchedExplicitWallet = null;
+
         for (var k = 0; k < editable.length; k++) {
           var wWords = editable[k].name.toLowerCase().split(/\s+/);
-          for (var m = 0; m < wWords.length; m++) {
-            if (wWords[m].length >= 3 && lower.indexOf(wWords[m]) !== -1) { chosenWallet = editable[k]; break; }
+          for (var n = 0; n < wWords.length; n++) {
+            if (wWords[n].length >= 3 && lower.indexOf(wWords[n]) !== -1) {
+              matchedExplicitWallet = editable[k];
+              break;
+            }
           }
+          if (matchedExplicitWallet) break;
         }
+        if (matchedExplicitWallet) chosenWallet = matchedExplicitWallet;
 
-        var note = raw.replace(amtRegex, "").trim() || category;
+        // Bersihkan potongan nominal dari catatan
+        var beforeNote = raw.slice(0, best.index);
+        var afterNote = raw.slice(best.index + best.fullMatch.length);
+        var note = (beforeNote + " " + afterNote).replace(/\s+/g, " ").trim() || category;
+
         return {
           type: isIncome ? "income" : "expense",
           amount: amount,
           category: category,
+          scope: chosenWallet ? chosenWallet.scope : state.activeSpace,
           walletId: chosenWallet ? chosenWallet.id : "",
           walletName: chosenWallet ? chosenWallet.name : "Dompet Utama (otomatis dibuat)",
           note: note
         };
+      }
+
+      function submitQuickChat() {
+        var inputEl = document.getElementById("quickChatInput");
+        var text = inputEl ? inputEl.value : ui.quickText;
+        ui.quickText = text;
+        var p = parseQuickChat(text);
+        if (!p) {
+          showToast("Sertakan nominal angka, cth: beras 75rb atau kopi 20.000", "warn");
+          if (inputEl) inputEl.focus();
+          return;
+        }
+        var targetScope = p.scope || state.activeSpace;
+        var wId = p.walletId || ensureDefaultWalletForSpace(targetScope).id;
+        addTransactionRecord({
+          type: p.type,
+          amount: p.amount,
+          category: p.category,
+          note: p.note,
+          walletId: wId,
+          scope: targetScope
+        });
+        ui.quickText = "";
+        showToast("Tersimpan: " + (p.type === "income" ? "+" : "-") + formatRp(p.amount, true) + " (" + p.category + ")", "success");
+        renderApp();
       }
 
       function isChoreDone(c) {
@@ -2321,7 +2416,10 @@
 
               '<div class="card">' +
                 '<div class="card-header"><h2 class="card-title">⚡ Input Cepat ala Chat</h2><span class="badge badge-emerald">1 Ketuk</span></div>' +
-                '<input type="text" class="form-control" id="quickChatInput" placeholder="Cth: beras 75rb, kopi 20k, gaji +5jt, token 200rb" value="' + esc(ui.quickText) + '" />' +
+                '<form class="quick-chat-form" data-form="quick-chat">' +
+                  '<input type="text" class="form-control" id="quickChatInput" autocomplete="off" enterkeyhint="send" placeholder="Cth: beras 75rb, kopi 20.000, gaji +5jt" value="' + esc(ui.quickText) + '" />' +
+                  '<button type="submit" class="btn btn-primary btn-sm">Catat</button>' +
+                '</form>' +
                 '<div id="quickPreviewWrap">' + renderQuickPreviewHTML(parsed) + '</div>' +
               '</div>' +
             '</div>' +
@@ -2360,11 +2458,11 @@
       function renderQuickPreviewHTML(parsed) {
         if (!ui.quickText.trim()) return "";
         if (!parsed) {
-          return '<div class="quick-preview" style="border-color:var(--amber);color:var(--amber);">Ketik nominal angka (misal: 25rb, 50k, +5jt) untuk pratinjau otomatis.</div>';
+          return '<div class="quick-preview" style="border-color:var(--amber);color:var(--amber);">Ketik nominal angka (misal: 25rb, 20.000, 50k, +5jt) untuk pratinjau otomatis.</div>';
         }
         return (
           '<div class="quick-preview">' +
-            '<div style="min-width:0;flex:1;"><strong class="' + (parsed.type === "income" ? "amt-inc" : "amt-exp") + '">' + (parsed.type === "income" ? "+" : "-") + formatRp(parsed.amount) + '</strong> · <span class="badge badge-emerald">' + esc(parsed.category) + '</span> · ' + esc(parsed.walletName) + '<div style="color:var(--text-muted);margin-top:2px;">Catatan: ' + esc(parsed.note) + '</div></div>' +
+            '<div style="min-width:0;flex:1;"><strong class="' + (parsed.type === "income" ? "amt-inc" : "amt-exp") + '">' + (parsed.type === "income" ? "+" : "-") + formatRp(parsed.amount, true) + '</strong> · <span class="badge badge-emerald">' + esc(parsed.category) + '</span> · ' + esc(parsed.walletName) + '<div style="color:var(--text-muted);margin-top:2px;">Catatan: ' + esc(parsed.note) + '</div></div>' +
             '<button type="button" class="btn btn-primary btn-sm" data-action="save-quick-chat">Simpan</button>' +
           '</div>'
         );
@@ -3132,13 +3230,7 @@
         if (act === "chore-filter") { ui.choreFilter = id; renderApp(); return; }
 
         if (act === "save-quick-chat") {
-          var p = parseQuickChat(ui.quickText);
-          if (!p) return;
-          var wId = p.walletId || ensureDefaultWalletForSpace(state.activeSpace).id;
-          addTransactionRecord({ type: p.type, amount: p.amount, category: p.category, note: p.note, walletId: wId });
-          ui.quickText = "";
-          showToast("Tersimpan: " + (p.type === "income" ? "+" : "-") + formatRp(p.amount) + " (" + p.category + ")", "success");
-          renderApp();
+          submitQuickChat();
           return;
         }
 
@@ -3790,8 +3882,25 @@
         }
       });
 
+      /* =====================================================================
+         15. INPUT, CHANGE & FORM SUBMIT HANDLERS
+         ===================================================================== */
+      document.addEventListener("input", function (e) {
+        if (e.target && e.target.id === "quickChatInput") {
+          ui.quickText = e.target.value;
+          var wrap = document.getElementById("quickPreviewWrap");
+          if (wrap) wrap.innerHTML = renderQuickPreviewHTML(parseQuickChat(ui.quickText));
+        }
+      });
+
       document.addEventListener("change", function (e) {
         if (!e.target) return;
+        if (e.target.id === "quickChatInput") {
+          ui.quickText = e.target.value;
+          var wrap = document.getElementById("quickPreviewWrap");
+          if (wrap) wrap.innerHTML = renderQuickPreviewHTML(parseQuickChat(ui.quickText));
+          return;
+        }
         if (e.target.id === "billAmountTypeSelect") {
           var isVarSel = e.target.value === "variable";
           var lbl = document.getElementById("billAmountLabel");
@@ -3855,6 +3964,10 @@
         if (!form) return;
         e.preventDefault();
         var type = form.getAttribute("data-form");
+        if (type === "quick-chat") {
+          submitQuickChat();
+          return;
+        }
         var fd = new FormData(form);
 
         if (type === "save-profiles") {
